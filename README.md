@@ -2,6 +2,8 @@
 
 <p align="center"><img src="images/finished-closed.jpg" alt="The finished switcher: a black printed box with an 80 mm fan and grille on the lid and the OLED showing five channel bars" width="360"></p>
 
+Part of the [Vortex Cooler](https://github.com/swalker2600/vortex-cooler) project.
+
 A 5-channel Wi-Fi PWM switch. A Wemos D1 mini (ESP8266) drives five IRLB8721PBF logic-level MOSFETs, each switching up to 5 A on the low side of its load. Duty is set over the network as a number from 0.0 to 100.0 per channel. The current settings show on a web page, in JSON and on a 1.3" OLED. All outputs are off at boot.
 
 The same sketch also builds for an ESP32-S3, which uses its LEDC hardware PWM instead. See [D1 mini or ESP32-S3](#d1-mini-or-esp32-s3).
@@ -182,7 +184,7 @@ The sketch is in [`arduino/pwm-switcher`](arduino/pwm-switcher).
 1. Install the ESP8266 board package (or the ESP32 package, version 3.x, for the S3) in the Arduino IDE.
 2. Install **U8g2** from the Library Manager.
 3. Copy `secrets.h.example` to `secrets.h` and fill in your Wi-Fi network.
-4. At the top of the sketch, set the static IP (or set `USE_STATIC_IP` to 0 for DHCP), the channel names, `PWM_FREQ_HZ`, and the failsafe timeout.
+4. At the top of the sketch, check the static IP. The default is `192.168.8.52` (gateway and DNS `192.168.8.1`); set `USE_STATIC_IP` to 0 for DHCP. Also set the channel names, `PWM_FREQ_HZ`, and the failsafe timeout.
 5. Select **LOLIN(WEMOS) D1 R2 & mini** (or your ESP32-S3 board) and upload.
 
 Settings:
@@ -213,9 +215,9 @@ The web page at `/` has a slider and a number box per channel, and refreshes onc
 Values outside 0 to 100 are clamped. Anything that isn't a number is rejected with HTTP 400 and nothing changes. `/api/set` and `/api/off` answer with the same JSON as `/api/state`.
 
 ```sh
-curl 'http://192.168.8.51/api/set?ch=2&duty=37.5'
-curl 'http://192.168.8.51/api/set?d0=100&d1=0&d4=12.25'
-curl 'http://192.168.8.51/api/off'
+curl 'http://192.168.8.52/api/set?ch=2&duty=37.5'
+curl 'http://192.168.8.52/api/set?d0=100&d1=0&d4=12.25'
+curl 'http://192.168.8.52/api/off'
 ```
 
 ```json

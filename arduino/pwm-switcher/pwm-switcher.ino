@@ -60,7 +60,7 @@ const char *HOSTNAME = "pwm-switcher";  // also http://pwm-switcher.local
 
 // Static IP. Set USE_STATIC_IP to 0 for DHCP.
 #define USE_STATIC_IP 1
-IPAddress STATIC_IP(192, 168, 8, 51);
+IPAddress STATIC_IP(192, 168, 8, 52);
 IPAddress STATIC_GATEWAY(192, 168, 8, 1);
 IPAddress STATIC_SUBNET(255, 255, 255, 0);
 IPAddress STATIC_DNS(192, 168, 8, 1);
