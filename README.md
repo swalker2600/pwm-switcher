@@ -1,5 +1,7 @@
 # pwm-switcher
 
+<p align="center"><img src="images/finished-closed.jpg" alt="The finished switcher: a black printed box with an 80 mm fan and grille on the lid and the OLED showing five channel bars" width="360"></p>
+
 A 5-channel Wi-Fi PWM switch. A Wemos D1 mini (ESP8266) drives five IRLB8721PBF logic-level MOSFETs, each switching up to 5 A on the low side of its load. Duty is set over the network as a number from 0.0 to 100.0 per channel. The current settings show on a web page, in JSON and on a 1.3" OLED. All outputs are off at boot.
 
 The same sketch also builds for an ESP32-S3, which uses its LEDC hardware PWM instead. See [D1 mini or ESP32-S3](#d1-mini-or-esp32-s3).
@@ -146,6 +148,32 @@ So switching loss is negligible at 1 kHz and comparable to conduction loss at 20
 - Heatsinks for the MOSFETs only if a channel carries over about 4 A continuously in a closed box
 - 2.54 mm screw terminals: 5 × 2-pin for the loads (about 6 A, 26-18 AWG), 1 × 4-pin for the OLED, 1 × 2-pin for 3.3 V in
 - Ferrules for the load wires
+- The printed [enclosure](#enclosure), plus an 80 mm fan with a grille, 6 × XT60 male panel connectors, 6 mm magnets for the lid catch and M3 screws for the hinges
+
+## Enclosure
+
+The box is made with [HDHingeBox](https://github.com/swalker2600/HDHingeBox), a parametric OpenSCAD library for hinged project boxes. The design is [`scad/HDHingeBox-switcher.scad`](scad/HDHingeBox-switcher.scad), and a ready-to-print [`scad/HDHingeBox-switcher.stl`](scad/HDHingeBox-switcher.stl) is next to it.
+
+| Closed | Laid out for printing |
+|---|---|
+| ![Enclosure render, closed, seen from the back](images/enclosure-closed.png) | ![Enclosure render, open, as printed](images/enclosure-open.png) |
+
+- 150 × 100 mm, with a 40 mm base and a 30 mm lid, joined by two printed hinges and held shut by 6 mm magnets in the corners.
+- The lid carries an 80 mm fan with screw holes for a standard grille, and a window for the 1.3" OLED.
+- Six XT60 male ports along the back, labelled 0 to 4 for the channels and PWR for the supply.
+- Vent slots along the front and both sides.
+
+![The finished switcher, open](images/finished-open.jpg)
+
+Inside, the perfboard and D1 mini sit in the base with lever-nut connectors for the power wiring, and the XT60s are wired from the back wall. The fan and the OLED stay on the lid.
+
+To edit or re-render it, put HDHingeBox in your OpenSCAD library folder:
+
+```sh
+ln -s ~/github/HDHingeBox ~/.local/share/OpenSCAD/libraries/HDHingeBox
+```
+
+The renders above are made by [`tools/render-enclosure.sh`](tools/render-enclosure.sh). It needs OpenSCAD, and ImageMagick to trim the pictures. On a machine without a display, run it under `xvfb-run`.
 
 ## Software
 
@@ -168,6 +196,10 @@ Outputs always start at 0 % after power-up or reset. Settings are not saved; wha
 ## Using it
 
 The OLED shows one row per channel with a bar and the duty in percent. A blinking box in the top right corner means Wi-Fi is down and the sketch is reconnecting. A solid box means the failsafe turned everything off.
+
+![The web interface](images/web-interface.png)
+
+The web page at `/` has a slider and a number box per channel, and refreshes once a second.
 
 | Endpoint | Does |
 |---|---|
