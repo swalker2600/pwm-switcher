@@ -188,7 +188,7 @@ The sketch is in [`arduino/pwm-switcher`](arduino/pwm-switcher).
 Settings:
 
 - `PWM_FREQ_HZ`: 1000 by default. See [Can it switch 5 A?](#can-it-switch-5-a)
-- `FAILSAFE_TIMEOUT_S`: 0 (off) by default. If it's set, every channel turns off when no `/api/set` or `/api/off` arrives for that many seconds. Use it when another controller drives this one, so the loads don't stay on if that controller crashes or the network drops. The controller then has to resend its settings more often than the timeout.
+- `FAILSAFE_TIMEOUT_S`: 10 by default (set it to 0 to turn the failsafe off). Every channel turns off when no `/api/set` or `/api/off` arrives for that many seconds. Use it when another controller drives this one, so the loads don't stay on if that controller crashes or the network drops. The controller then has to resend its settings more often than the timeout.
 - `USE_OLED`: set to 0 if there's no display. `OLED_ROTATION U8G2_R2` turns it upside down.
 
 Outputs always start at 0 % after power-up or reset. Settings are not saved; whatever drives the switcher sets them again.
@@ -220,7 +220,7 @@ curl 'http://192.168.8.51/api/off'
 
 ```json
 {"device":"pwm-switcher","uptime_s":312,"rssi":-58,"freq_hz":1000,"steps":10000,
- "failsafe_s":0,"failsafe_tripped":false,"set_count":4,"channels":[
+ "failsafe_s":10,"failsafe_tripped":false,"set_count":4,"channels":[
  {"ch":0,"name":"CH0","pin":15,"duty":100.00,"count":10000},
  {"ch":1,"name":"CH1","pin":16,"duty":0.00,"count":0},
  ...]}
