@@ -77,7 +77,7 @@ const uint32_t PWM_FREQ_HZ = 1000;
 // Failsafe: if no /api/set or /api/off arrives for this many seconds, every channel is
 // turned off. 0 disables it. Useful when another controller drives this one: if that
 // controller crashes or the network drops, the loads don't stay on.
-const uint32_t FAILSAFE_TIMEOUT_S = 0;
+const uint32_t FAILSAFE_TIMEOUT_S = 10;  // peliter-ai-v12 resends every 2 s
 
 // OLED: set to 0 if there's no display. OLED_ROTATION U8G2_R2 flips it upside down.
 #define USE_OLED 1
