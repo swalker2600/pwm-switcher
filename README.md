@@ -136,6 +136,8 @@ So switching loss is negligible at 1 kHz and comparable to conduction loss at 20
 
 **Pull-down: 8.2 kΩ at the gate.** It keeps the gate off whenever the pin isn't driving: at boot, during a reset, and if a wire comes loose.
 
+**Staggered phases.** On the D1 mini the channels' PWM periods are spread evenly, so channel *n* switches on *n*/5 of a period after channel 0. With all five on one supply, the total current then steps between a few channels on instead of pulsing from zero to everything at once, which keeps the supply's output steady and stops meters on the line from misreading. `STAGGER_PHASES` (on by default) turns it off. The ESP32-S3 build doesn't stagger.
+
 **Why 1 kHz.** It gives fine steps on the D1 mini and very low switching loss, and it's fast enough for heaters, Peltiers, pumps and LEDs. A 2-wire fan or a motor PWMed at 1 kHz may whine; use the ESP32-S3 at 20 kHz for those, or set `PWM_FREQ_HZ`. A Peltier is most efficient on smooth DC, since its heating rises with the square of the peak current. PWM still works and is the simplest way to control one, but at low duty it wastes more than a lower steady voltage would.
 
 ## Parts

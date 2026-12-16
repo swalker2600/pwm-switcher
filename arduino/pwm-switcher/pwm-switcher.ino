@@ -53,6 +53,9 @@
 #include <U8g2lib.h>
 #include <math.h>
 #include "secrets.h"
+#if defined(ESP8266)
+#include <core_esp8266_waveform.h>  // startWaveformClockCycles, for staggered phases
+#endif
 
 // ---------------------------------------------------------------- settings
 
@@ -73,6 +76,13 @@ const char *CHANNEL_NAMES[NUM_CH] = {"CH0", "CH1", "CH2", "CH3", "CH4"};
 // D1 mini, resolution drops as frequency goes up; on the ESP32-S3, 20 kHz still has
 // 11 bits and puts fan or coil whine above hearing.
 const uint32_t PWM_FREQ_HZ = 1000;
+
+// D1 mini only: spread the channels' PWM phases evenly over the period, so they don't all
+// switch on and off at the same moment. With five loads on one supply that turns a full
+// on/off pulse of the total current into a small ripple, which the supply, the wiring and
+// any meter on the line handle far better. 0 keeps the core's default, where every channel
+// switches on at the start of the period.
+#define STAGGER_PHASES 1
 
 // Failsafe: if no /api/set or /api/off arrives for this many seconds, every channel is
 // turned off. 0 disables it. Useful when another controller drives this one: if that
@@ -100,6 +110,10 @@ const uint8_t PIN_I2C_SCL = 9;
 float duty[NUM_CH] = {0, 0, 0, 0, 0};   // percent, 0.0 to 100.0
 uint32_t pwmMax = 0;                     // count for 100 %
 uint8_t pwmBits = 0;                     // ESP32 only
+#if defined(ESP8266) && STAGGER_PHASES
+uint32_t periodCcys = 0;                 // PWM period in CPU cycles
+uint8_t pwmRunning = 0;                  // bit per channel: its waveform is running
+#endif
 uint32_t lastCommandMs = 0;
 bool failsafeTripped = false;
 uint32_t setCount = 0;
@@ -119,8 +133,16 @@ void pwmBegin() {
   // The ESP8266 core's PWM runs on timer1 and can't go finer than its clock allows.
   // A range of 10000 maps one count to 0.01 %, so the float is never what limits it.
   pwmMax = 10000;
+#if STAGGER_PHASES
+  // The core's default PWM generator starts every pin at the same point in the period.
+  // The phase-locked generator lets each waveform start at an offset to a running one,
+  // and keeps that phase when the duty changes.
+  enablePhaseLockedWaveform();
+  periodCcys = microsecondsToClockCycles(1000000UL) / PWM_FREQ_HZ;
+#else
   analogWriteFreq(PWM_FREQ_HZ);
   analogWriteRange(pwmMax);
+#endif
 #else
   // LEDC counts at 80 MHz, so resolution is the largest bit count that fits the period,
   // capped one bit below the timer's maximum (14 on the S3). At the maximum width a duty
@@ -148,9 +170,38 @@ void applyChannel(uint8_t ch) {
   uint32_t n = dutyToCount(duty[ch]);
 #if defined(ESP8266)
   // 0 and 100 % are plain logic levels, which stops the waveform for that pin.
+#if STAGGER_PHASES
+  const uint8_t bit = 1 << ch;
+  if (n == 0 || n >= pwmMax) {
+    digitalWrite(PIN_OUT[ch], n ? HIGH : LOW);
+    pwmRunning &= ~bit;
+    return;
+  }
+  const uint32_t high = (uint32_t)((uint64_t)periodCcys * n / pwmMax);
+  const uint32_t low = periodCcys - high;
+  if (pwmRunning & bit) {
+    // Already running: the new duty takes effect at the next period, phase unchanged.
+    startWaveformClockCycles(PIN_OUT[ch], high, low, 0, -1, 0, true);
+    return;
+  }
+  // Starting: place channel ch at ch/NUM_CH of the period, measured against any channel
+  // that is already running. With none running, this one sets the reference.
+  int8_t ref = -1;
+  uint32_t offset = 0;
+  for (uint8_t j = 0; j < NUM_CH; j++) {
+    if (pwmRunning & (1 << j)) {
+      ref = PIN_OUT[j];
+      offset = (uint32_t)((uint64_t)periodCcys * ((ch + NUM_CH - j) % NUM_CH) / NUM_CH);
+      break;
+    }
+  }
+  startWaveformClockCycles(PIN_OUT[ch], high, low, 0, ref, offset, true);
+  pwmRunning |= bit;
+#else
   if (n == 0) digitalWrite(PIN_OUT[ch], LOW);
   else if (n >= pwmMax) digitalWrite(PIN_OUT[ch], HIGH);
   else analogWrite(PIN_OUT[ch], n);
+#endif
 #else
   ledcWrite(PIN_OUT[ch], n);  // 0 = off, 2^bits = fully on (valid because bits < timer width)
 #endif
