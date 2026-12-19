@@ -85,8 +85,8 @@ cutouts = [
 [disable,"base",sRight,0,ws,0,"cube",[2,baseHeight,10]],
 
 // fan hole/mounts
-[enable,"top",sTop,20,0,0,"holes",[4.5,fanHoleSpacing(80),fanHoleSpacing(80)]],
-[enable,"top",sTop,20,0,0,"cylinder",[75,4]],
+[enable,"top",sTop,23,0,0,"holes",[4.5,fanHoleSpacing(80),fanHoleSpacing(80)]],
+[enable,"top",sTop,23,0,0,"cylinder",[75,4]],
 
 //[enable,"top",sTop,0,0,0,"lidlip"],
 //[enable,"base",sTop,0,0,0,"lidlip"],
