@@ -250,6 +250,95 @@ U8G2_SH1106_128X64_NONAME_F_HW_I2C oled( OLED_ROTATION, U8X8_PIN_NONE, PIN_I2C_S
 #endif
 uint32_t lastDisplayMs = 0;
 
+// ---------------------------------------------------------------- case sensor
+//
+// Optional AHT10/AHT20 on the OLED's I2C bus (address 0x38), for the
+// temperature inside the case: the MOSFETs carry the whole Peltier current and
+// overheat if the fan stops (2026-12-18: a wire jammed it). A reading every
+// 5 s: start a measurement, read it 100 ms later. Missing sensor: boxTempC
+// stays NAN and it's retried every 30 s. It's in /api/state as box_temp_c and
+// as the health temperature, for the controller to act on.
+const uint8_t AHT_ADDR = 0x38;
+float boxTempC = NAN;
+float boxRh = NAN;
+bool ahtOk = false;
+bool ahtMeasuring = false;
+uint32_t ahtLastMs = 0;
+uint32_t ahtStartMs = 0;
+uint8_t ahtLastErr = 0;
+
+bool ahtWrite3( uint8_t a, uint8_t b, uint8_t c ) {
+    Wire.beginTransmission( AHT_ADDR );
+    Wire.write( a );
+    Wire.write( b );
+    Wire.write( c );
+    ahtLastErr = Wire.endTransmission();
+    return ahtLastErr == 0;
+}
+
+int ahtStatus() {
+    if( Wire.requestFrom( AHT_ADDR, (uint8_t)1 ) != 1 )
+        return -1;
+    return Wire.read();
+}
+
+void serviceAht() {
+    const uint32_t now = millis();
+    if( !ahtMeasuring ) {
+        if( ahtLastMs != 0 && now - ahtLastMs < ( ahtOk ? 5000UL : 30000UL ) )
+            return;
+        ahtLastMs = now;
+        bool ok = true;
+        const char *step = "measure";
+        if( !ahtOk ) {
+            // AHT10s initialise with 0xE1, AHT20s (and some "AHT10"s) with 0xBE
+            const int st = ahtStatus();
+            if( st < 0 ) {
+                ok = false;
+                step = "status read";
+            } else if( !( st & 0x08 ) ) {
+                ok = ahtWrite3( 0xE1, 0x08, 0x00 ) || ahtWrite3( 0xBE, 0x08, 0x00 );
+                step = "init";
+                if( ok )
+                    delay( 10 );
+            }
+        }
+        if( ok )
+            ok = ahtWrite3( 0xAC, 0x33, 0x00 );
+        if( ok ) {
+            ahtMeasuring = true;
+            ahtStartMs = now;
+        } else {
+            static bool logged = false;
+            if( ahtOk || !logged )
+                Serial.printf( "AHT at 0x38: %s failed (I2C error %u)\n", step, ahtLastErr );
+            logged = true;
+            ahtOk = false;
+            boxTempC = boxRh = NAN;
+        }
+        return;
+    }
+    if( now - ahtStartMs < 100 )
+        return;
+    ahtMeasuring = false;
+    uint8_t b[6] = {};
+    const bool got = Wire.requestFrom( AHT_ADDR, (uint8_t)6 ) == 6;
+    for( int i = 0; got && i < 6; i++ )
+        b[i] = Wire.read();
+    if( !got || ( b[0] & 0x80 ) ) {
+        ahtOk = false;
+        boxTempC = boxRh = NAN;
+        return;
+    }
+    const uint32_t h = ( (uint32_t)b[1] << 12 ) | ( (uint32_t)b[2] << 4 ) | ( b[3] >> 4 );
+    const uint32_t t = ( (uint32_t)( b[3] & 0x0F ) << 16 ) | ( (uint32_t)b[4] << 8 ) | b[5];
+    if( !ahtOk )
+        Serial.println( "AHT found" );
+    ahtOk = true;
+    boxRh = h * 100.0f / 1048576.0f;
+    boxTempC = t * 200.0f / 1048576.0f - 50.0f;
+}
+
 void updateDisplay() {
 #if USE_OLED
     oled.clearBuffer();
@@ -433,8 +522,12 @@ void sendState() {
         s += dutyToCount( duty[i] );
         s += '}';
     }
-    s += F( "],\"health\":" );
-    s += healthJson();
+    s += F( "],\"box_temp_c\":" );
+    s += isnan( boxTempC ) ? String( "null" ) : String( boxTempC, 2 );
+    s += F( ",\"box_rh\":" );
+    s += isnan( boxRh ) ? String( "null" ) : String( boxRh, 1 );
+    s += F( ",\"health\":" );
+    s += healthJson( boxTempC );
     s += '}';
     addCommonHeaders();
     server.send( 200, "application/json", s );
@@ -558,6 +651,8 @@ void setup() {
     oled.begin();
     oled.setBusClock( 400000 );
     showMessage( "PWM switcher", "WiFi..." );
+#else
+    Wire.begin( PIN_I2C_SDA, PIN_I2C_SCL ); // for the case sensor
 #endif
 
     WiFi.persistent( false );
@@ -601,6 +696,7 @@ void loop() {
         MDNS.update();
 #endif
     serviceFailsafe();
+    serviceAht();
     if( millis() - lastDisplayMs >= 250 ) {
         lastDisplayMs = millis();
         updateDisplay();
