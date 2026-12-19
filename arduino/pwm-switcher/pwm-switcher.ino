@@ -464,7 +464,9 @@ function show(d){
   }
  });
  document.getElementById('s').textContent=`${d.freq_hz} Hz · ${d.steps} steps · uptime ${d.uptime_s} s · RSSI ${d.rssi} dBm`+
-  (d.failsafe_s?` · failsafe ${d.failsafe_s} s${d.failsafe_tripped?' (tripped)':''}`:'');
+  (d.failsafe_s?` · failsafe ${d.failsafe_s} s${d.failsafe_tripped?' (tripped)':''}`:'')+
+  (d.box_temp_c!=null?` · case ${d.box_temp_c.toFixed(1)} \u00b0C ${d.box_rh.toFixed(0)}% RH`:'')+
+  (d.health?` · RAM free ${(d.health.heap_free/1024).toFixed(1)} KB (min ${(d.health.heap_min/1024).toFixed(1)}, largest block ${(d.health.heap_largest/1024).toFixed(1)}) · last reset: ${d.health.reset_reason}`:'');
 }
 async function send(ch,val){
  try{
